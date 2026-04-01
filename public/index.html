@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>运动计划与记录</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="container">
+      <section class="card">
+        <h1>运动计划与记录</h1>
+        <p class="subtitle">每周自动生成基础计划，可随时新增、编辑、勾选达成。</p>
+
+        <div class="toolbar">
+          <label>
+            周起始日（周一）
+            <input id="weekStartInput" type="date" />
+          </label>
+          <button id="loadWeekBtn">加载该周</button>
+          <button id="currentWeekBtn">回到本周</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>新增运动项目</h2>
+        <form id="addForm" class="form-grid">
+          <label>
+            项目类型
+            <input name="projectType" placeholder="例如：上肢" required />
+          </label>
+          <label>
+            项目名称
+            <input name="projectName" placeholder="例如：俯卧撑" required />
+          </label>
+          <label>
+            运动日期
+            <input name="workoutDate" type="date" required />
+          </label>
+          <label class="full-row">
+            备注
+            <input name="notes" placeholder="可写组数、次数、感受等" />
+          </label>
+          <label>
+            是否达成
+            <input name="achieved" type="checkbox" />
+          </label>
+          <button type="submit">添加记录</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>本周计划与记录</h2>
+        <p id="status" class="status"></p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>类型</th>
+                <th>名称</th>
+                <th>日期</th>
+                <th>达成</th>
+                <th>备注</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="itemsBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <script src="app.js"></script>
+  </body>
+</html>

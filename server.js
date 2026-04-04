@@ -172,6 +172,47 @@ function listWeekItems(weekStart) {
   }));
 }
 
+function getWeekSummary(weekStart) {
+  const stats = db
+    .prepare(
+      `
+      SELECT
+        COUNT(*) AS total,
+        COALESCE(SUM(achieved), 0) AS achieved,
+        COUNT(DISTINCT workout_date) AS activeDays
+      FROM workouts
+      WHERE week_start = ?
+    `
+    )
+    .get(weekStart);
+
+  const topType = db
+    .prepare(
+      `
+      SELECT
+        project_type AS projectType,
+        COUNT(*) AS count
+      FROM workouts
+      WHERE week_start = ?
+      GROUP BY project_type
+      ORDER BY count DESC, project_type ASC
+      LIMIT 1
+    `
+    )
+    .get(weekStart);
+
+  return {
+    weekStart,
+    weekEnd: addDays(weekStart, 6),
+    total: stats.total,
+    achieved: stats.achieved,
+    activeDays: stats.activeDays,
+    completionRate: stats.total ? stats.achieved / stats.total : 0,
+    topType: topType ? topType.projectType : null,
+    topTypeCount: topType ? topType.count : 0
+  };
+}
+
 app.get('/api/current-week', (req, res) => {
   const weekStart = getWeekStart(new Date());
   ensureWeekPlan(weekStart);
@@ -187,6 +228,35 @@ app.get('/api/weeks/:weekStart/items', (req, res) => {
   const weekStart = getWeekStart(requestedWeek);
   ensureWeekPlan(weekStart);
   return res.json({ weekStart, items: listWeekItems(weekStart) });
+});
+
+app.get('/api/weeks/summary', (req, res) => {
+  const rawLimit = Number(req.query.limit || 8);
+  const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 1), 24) : 8;
+  const exclude = req.query.exclude;
+
+  if (exclude && !isValidDateInput(exclude)) {
+    return res.status(400).json({ error: 'Invalid exclude date.' });
+  }
+
+  const weekStarts = db
+    .prepare(
+      `
+      SELECT week_start AS weekStart
+      FROM workouts
+      GROUP BY week_start
+      ORDER BY week_start DESC
+      LIMIT ?
+    `
+    )
+    .all(limit + 1)
+    .map((row) => row.weekStart);
+
+  const normalizedExclude = exclude ? getWeekStart(exclude) : null;
+  const filtered = weekStarts.filter((weekStart) => weekStart !== normalizedExclude);
+  const summaries = filtered.slice(0, limit).map((weekStart) => getWeekSummary(weekStart));
+
+  return res.json({ weeks: summaries });
 });
 
 app.post('/api/weeks/:weekStart/generate', (req, res) => {

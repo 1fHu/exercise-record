@@ -4,6 +4,8 @@ const currentWeekBtn = document.getElementById('currentWeekBtn');
 const addForm = document.getElementById('addForm');
 const itemsBody = document.getElementById('itemsBody');
 const statusEl = document.getElementById('status');
+const historyList = document.getElementById('historyList');
+const currentWeekRange = document.getElementById('currentWeekRange');
 
 function toIsoDate(date) {
   const year = date.getFullYear();
@@ -39,6 +41,21 @@ function getWeekStart(dateLike = new Date()) {
   return toIsoDate(date);
 }
 
+function addDays(isoDate, days) {
+  const date = parseDateInput(isoDate);
+  date.setDate(date.getDate() + days);
+  return toIsoDate(date);
+}
+
+function formatWeekRange(weekStart) {
+  return `${weekStart} ~ ${addDays(weekStart, 6)}`;
+}
+
+function updateCurrentWeekRange(weekStart) {
+  if (!currentWeekRange) return;
+  currentWeekRange.textContent = formatWeekRange(weekStart);
+}
+
 function setStatus(message) {
   statusEl.textContent = message;
 }
@@ -49,23 +66,35 @@ async function fetchWeek(weekStart) {
   return res.json();
 }
 
+async function fetchHistory(weekStart) {
+  const params = new URLSearchParams({ limit: '4' });
+  if (weekStart) {
+    params.set('exclude', weekStart);
+  }
+  const res = await fetch(`/api/weeks/summary?${params.toString()}`);
+  if (!res.ok) throw new Error('加载失败');
+  return res.json();
+}
+
 async function loadWeek(weekStart) {
   setStatus('加载中...');
   const data = await fetchWeek(weekStart);
   weekStartInput.value = data.weekStart;
   renderRows(data.items);
+  updateCurrentWeekRange(data.weekStart);
   setStatus(`已加载 ${data.weekStart} 这一周，共 ${data.items.length} 条。`);
+  await loadHistory(data.weekStart);
 }
 
 function rowTemplate(item) {
   return `
     <tr data-id="${item.id}">
-      <td><input class="row-input" name="projectType" value="${escapeHtml(item.projectType)}" /></td>
-      <td><input class="row-input" name="projectName" value="${escapeHtml(item.projectName)}" /></td>
-      <td><input class="row-input" name="workoutDate" type="date" value="${item.workoutDate}" /></td>
-      <td><input class="check-ok" name="achieved" type="checkbox" ${item.achieved ? 'checked' : ''} /></td>
-      <td><input class="row-input inline-note" name="notes" value="${escapeHtml(item.notes || '')}" /></td>
-      <td><button class="save-btn" type="button">保存</button></td>
+      <td class="col-type"><input class="row-input" name="projectType" value="${escapeHtml(item.projectType)}" /></td>
+      <td class="col-name"><input class="row-input" name="projectName" value="${escapeHtml(item.projectName)}" /></td>
+      <td class="col-date"><input class="row-input" name="workoutDate" type="date" value="${item.workoutDate}" /></td>
+      <td class="col-achieved"><input class="check-ok" name="achieved" type="checkbox" ${item.achieved ? 'checked' : ''} /></td>
+      <td class="col-notes"><input class="row-input inline-note" name="notes" value="${escapeHtml(item.notes || '')}" /></td>
+      <td class="col-action"><button class="save-btn" type="button">保存</button></td>
     </tr>
   `;
 }
@@ -81,6 +110,55 @@ function escapeHtml(text) {
 
 function renderRows(items) {
   itemsBody.innerHTML = items.map((item) => rowTemplate(item)).join('');
+}
+
+function renderHistory(weeks) {
+  if (!historyList) return;
+
+  if (!weeks || weeks.length === 0) {
+    historyList.innerHTML = '<p class="empty-state">暂无过往记录。</p>';
+    return;
+  }
+
+  historyList.innerHTML = weeks
+    .map((week) => {
+      const rate = week.completionRate ? Math.round(week.completionRate * 100) : 0;
+      const hasWorkouts = Number(week.achieved) > 0;
+      const safeType = week.topType ? escapeHtml(week.topType) : '暂无';
+      const typeCount = week.topTypeCount ? `${week.topTypeCount} 次` : '0 次';
+      const summaryLines = hasWorkouts
+        ? `
+            <p>主要训练：${safeType}（${typeCount}）</p>
+            <p>活跃天数：${week.activeDays || 0} 天</p>
+          `
+        : '';
+
+      return `
+        <article class="history-card" data-week-start="${week.weekStart}">
+          <div class="history-head">
+            <div>
+              <h3>${formatWeekRange(week.weekStart)}</h3>
+              <p class="history-meta">共 ${week.total} 项 · 达成 ${week.achieved} 项 · 完成率 ${rate}%</p>
+            </div>
+            <button class="ghost-btn" type="button" data-week-start="${week.weekStart}">查看</button>
+          </div>
+          <div class="history-body">
+            ${summaryLines}
+          </div>
+        </article>
+      `;
+    })
+    .join('');
+}
+
+async function loadHistory(weekStart) {
+  if (!historyList) return;
+  try {
+    const data = await fetchHistory(weekStart);
+    renderHistory(data.weeks);
+  } catch (error) {
+    historyList.innerHTML = '<p class="empty-state">过往记录加载失败。</p>';
+  }
 }
 
 function collectRowData(tr) {
@@ -152,6 +230,19 @@ itemsBody.addEventListener('change', async (event) => {
   setStatus('达成状态已更新。');
 });
 
+historyList?.addEventListener('click', async (event) => {
+  const target = event.target;
+  if (!(target instanceof HTMLElement)) return;
+
+  const button = target.closest('button[data-week-start]');
+  if (!button) return;
+
+  const weekStart = button.getAttribute('data-week-start');
+  if (!weekStart) return;
+
+  await loadWeek(weekStart);
+});
+
 addForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   const formData = new FormData(addForm);
@@ -197,6 +288,12 @@ currentWeekBtn.addEventListener('click', async () => {
   weekStartInput.value = currentWeek;
   await loadWeek(currentWeek);
 });
+
+(async () => {
+  const currentWeek = getWeekStart();
+  weekStartInput.value = currentWeek;
+  await loadWeek(currentWeek);
+})();
 
 (async function bootstrap() {
   const currentWeek = getWeekStart();

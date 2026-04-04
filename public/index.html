@@ -8,9 +8,9 @@
   </head>
   <body>
     <main class="container">
-      <section class="card">
+      <header class="card hero">
+        <p class="encouragement">坚持运动，让今天比昨天更有力量。</p>
         <h1>运动计划与记录</h1>
-        <p class="subtitle">每周自动生成基础计划，可随时新增、编辑、勾选达成。</p>
 
         <div class="toolbar">
           <label>
@@ -20,7 +20,38 @@
           <button id="loadWeekBtn">加载该周</button>
           <button id="currentWeekBtn">回到本周</button>
         </div>
-      </section>
+      </header>
+
+      <div class="split">
+        <section class="card">
+          <div class="section-head">
+            <h2>本周计划与记录</h2>
+            <span id="currentWeekRange" class="week-range"></span>
+          </div>
+          <p id="status" class="status"></p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th class="col-type">类型</th>
+                  <th class="col-name">名称</th>
+                  <th class="col-date">日期</th>
+                  <th class="col-achieved">达成</th>
+                  <th class="col-notes">备注</th>
+                  <th class="col-action">操作</th>
+                </tr>
+              </thead>
+              <tbody id="itemsBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>过往周回顾</h2>
+          <p class="subtle">查看历史记录与每周总结。</p>
+          <div id="historyList" class="history-list"></div>
+        </section>
+      </div>
 
       <section class="card">
         <h2>新增运动项目</h2>
@@ -47,26 +78,6 @@
           </label>
           <button type="submit">添加记录</button>
         </form>
-      </section>
-
-      <section class="card">
-        <h2>本周计划与记录</h2>
-        <p id="status" class="status"></p>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>类型</th>
-                <th>名称</th>
-                <th>日期</th>
-                <th>达成</th>
-                <th>备注</th>
-                <th>操作</th>
-              </tr>
-            </thead>
-            <tbody id="itemsBody"></tbody>
-          </table>
-        </div>
       </section>
     </main>
 

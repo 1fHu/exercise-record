@@ -87,11 +87,24 @@ async function loadWeek(weekStart) {
 }
 
 function rowTemplate(item) {
+  const dateValue = item.workoutDate || '';
+  const isAchieved = Boolean(item.achieved);
+  const dateInputType = isAchieved ? 'text' : 'date';
+  const dateInputValue = isAchieved ? dateValue : '';
+
   return `
     <tr data-id="${item.id}">
       <td class="col-type"><input class="row-input" name="projectType" value="${escapeHtml(item.projectType)}" /></td>
       <td class="col-name"><input class="row-input" name="projectName" value="${escapeHtml(item.projectName)}" /></td>
-      <td class="col-date"><input class="row-input" name="workoutDate" type="date" value="${item.workoutDate}" /></td>
+      <td class="col-date">
+        <input
+          class="row-input date-input"
+          name="workoutDate"
+          type="${dateInputType}"
+          value="${dateInputValue}"
+          data-date="${dateValue}"
+        />
+      </td>
       <td class="col-achieved"><input class="check-ok" name="achieved" type="checkbox" ${item.achieved ? 'checked' : ''} /></td>
       <td class="col-notes"><input class="row-input inline-note" name="notes" value="${escapeHtml(item.notes || '')}" /></td>
       <td class="col-action"><button class="save-btn" type="button">保存</button></td>
@@ -162,14 +175,36 @@ async function loadHistory(weekStart) {
 }
 
 function collectRowData(tr) {
+  const dateInput = tr.querySelector('input[name="workoutDate"]');
+  const dateValue = dateInput ? dateInput.value.trim() : '';
+  const fallbackDate = dateInput ? dateInput.dataset.date || '' : '';
+
   return {
     id: Number(tr.dataset.id),
     projectType: tr.querySelector('input[name="projectType"]').value.trim(),
     projectName: tr.querySelector('input[name="projectName"]').value.trim(),
-    workoutDate: tr.querySelector('input[name="workoutDate"]').value,
+    workoutDate: dateValue || fallbackDate,
     achieved: tr.querySelector('input[name="achieved"]').checked,
     notes: tr.querySelector('input[name="notes"]').value.trim()
   };
+}
+
+function updateDateInputForAchieved(tr, achieved) {
+  const dateInput = tr.querySelector('input[name="workoutDate"]');
+  if (!dateInput) return;
+
+  if (achieved) {
+    const existing = dateInput.dataset.date || dateInput.value.trim();
+    const nextValue = existing || toIsoDate(new Date());
+    dateInput.type = 'text';
+    dateInput.value = nextValue;
+    dateInput.dataset.date = nextValue;
+  } else {
+    const existing = dateInput.value.trim() || dateInput.dataset.date || '';
+    dateInput.type = 'date';
+    dateInput.value = '';
+    dateInput.dataset.date = existing;
+  }
 }
 
 async function saveRow(tr) {
@@ -210,10 +245,38 @@ itemsBody.addEventListener('click', async (event) => {
 itemsBody.addEventListener('change', async (event) => {
   const target = event.target;
   if (!(target instanceof HTMLInputElement)) return;
+
+  if (target.name === 'workoutDate') {
+    const tr = target.closest('tr');
+    if (!tr) return;
+    const achieved = tr.querySelector('input[name="achieved"]').checked;
+    const nextValue = target.value.trim();
+
+    if (target.type === 'date') {
+      if (nextValue) {
+        target.dataset.date = nextValue;
+        target.type = 'text';
+        target.value = nextValue;
+      } else {
+        target.dataset.date = '';
+      }
+    } else {
+      target.dataset.date = nextValue;
+      if (!achieved && !nextValue) {
+        target.type = 'date';
+        target.value = '';
+      }
+    }
+
+    return;
+  }
+
   if (target.name !== 'achieved') return;
 
   const tr = target.closest('tr');
   if (!tr) return;
+
+  updateDateInputForAchieved(tr, target.checked);
 
   const id = Number(tr.dataset.id);
   const res = await fetch(`/api/items/${id}/achieved`, {

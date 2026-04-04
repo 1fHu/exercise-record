@@ -270,6 +270,17 @@ tbody tr:hover {
 .row-input[type="date"] {
   min-width: 0;
   max-width: 100%;
+  color: transparent;
+  text-align: center;
+  caret-color: transparent;
+}
+
+.row-input[type="date"]::-webkit-datetime-edit {
+  color: transparent;
+}
+
+.row-input[type="date"]::-webkit-calendar-picker-indicator {
+  margin: 0 auto;
 }
 
 .inline-note {
